@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Jeet Master Live</title>
+  <style>
+    html,body{margin:0;height:100%;background:#fff;overflow:hidden;font-family:system-ui, -apple-system, Segoe UI, Roboto, Arial}
+    #ui{position:fixed;top:12px;left:12px;z-index:10;display:flex;gap:10px;align-items:center}
+    button{border:2px solid #000;background:#fff;padding:8px 10px;font-weight:700;cursor:pointer}
+    .tag{border:2px solid #000;padding:6px 10px;font-weight:700;background:#fff}
+    canvas{display:block}
+  </style>
+</head>
+<body>
+  <div id="ui">
+    <button id="laughBtn">PLAY EVIL LAUGH</button>
+    <div class="tag">JEET MASTER LIVE - 300 JEETS</div>
+  </div>
+  <canvas id="c"></canvas>
+
+<script>
+(() => {
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d");
+  let W=0,H=0, DPR=Math.max(1, Math.min(2, window.devicePixelRatio||1));
+
+  function resize(){
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = Math.floor(W*DPR);
+    canvas.height = Math.floor(H*DPR);
+    canvas.style.width = W+"px";
+    canvas.style.height = H+"px";
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  // --- “scribble” helper
+  function scribbleLine(x1,y1,x2,y2, wob=1.5, seg=10){
+    ctx.beginPath();
+    ctx.moveTo(x1,y1);
+    for(let i=1;i<=seg;i++){
+      const t=i/seg;
+      const x = x1+(x2-x1)*t + (Math.random()-0.5)*wob;
+      const y = y1+(y2-y1)*t + (Math.random()-0.5)*wob;
+      ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+  }
+  function scribbleCircle(x,y,r, wob=1.2, seg=24){
+    ctx.beginPath();
+    for(let i=0;i<=seg;i++){
+      const a = (i/seg)*Math.PI*2;
+      const rr = r + (Math.random()-0.5)*wob;
+      const px = x + Math.cos(a)*rr;
+      const py = y + Math.sin(a)*rr;
+      if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.stroke();
+  }
+
+  // --- Jeets
+  const JEET_COUNT = 300;
+  const jeets = [];
+  function initJeets(){
+    jeets.length = 0;
+    const cols = Math.ceil(Math.sqrt(JEET_COUNT* (W/H)));
+    const rows = Math.ceil(JEET_COUNT / cols);
+    const marginTop = H*0.38;
+    const margin = 22;
+    const cellW = (W - margin*2) / cols;
+    const cellH = (H - marginTop - margin) / rows;
+
+    let idx=0;
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        if(idx++>=JEET_COUNT) break;
+        const x = margin + c*cellW + cellW*0.5 + (Math.random()-0.5)*cellW*0.3;
+        const y = marginTop + r*cellH + cellH*0.55 + (Math.random()-0.5)*cellH*0.25;
+        jeets.push({
+          x,y,
+          jitter: Math.random()*2+0.5,
+          sweat: Math.random()*1.0,
+          panic: Math.random()*1.0,
+          blink: Math.random()*Math.PI*2
+        });
+      }
+    }
+  }
+  initJeets();
+
+  // --- Puppet Master (Jeet Master)
+  const master = {
+    x: W*0.5,
+    y: H*0.18,
+    handSpread: 180,
+    fingerCount: 6
+  };
+
+  function masterFingerAnchors(t){
+    master.x = W*0.5;
+    master.y = H*0.18;
+
+    const anchors = [];
+    for(let i=0;i<master.fingerCount;i++){
+      const u = (i/(master.fingerCount-1))-0.5;
+      const hx = master.x + u*master.handSpread;
+      const hy = master.y + 40 + Math.sin(t*1.2 + i)*3;
+      anchors.push({x:hx, y:hy});
+    }
+    return anchors;
+  }
+
+  // --- Draw Jeet
+  function drawJeet(j,t){
+    const jx = j.x + Math.sin(t*2 + j.x*0.01)*j.jitter;
+    const jy = j.y + Math.cos(t*2.2 + j.y*0.01)*j.jitter;
+
+    ctx.lineWidth = 1.2;
+    // laptop
+    ctx.strokeRect(jx-18, jy+10, 36, 22);
+    // chart squiggle
+    ctx.beginPath();
+    ctx.moveTo(jx-16, jy+26);
+    ctx.lineTo(jx-8, jy+22);
+    ctx.lineTo(jx, jy+28);
+    ctx.lineTo(jx+10, jy+18);
+    ctx.lineTo(jx+16, jy+26);
+    ctx.stroke();
+
+    // head
+    scribbleCircle(jx, jy-8, 10, 1.4, 18);
+
+    // eyes (panicked)
+    ctx.beginPath();
+    ctx.arc(jx-4, jy-10, 2.2, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(jx+4, jy-10, 2.2, 0, Math.PI*2); ctx.stroke();
+    // mouth
+    ctx.beginPath();
+    ctx.moveTo(jx-5, jy-4);
+    ctx.lineTo(jx+5, jy-2);
+    ctx.stroke();
+
+    // body hunched
+    scribbleLine(jx, jy+2, jx-10, jy+16, 1.2, 8);
+    scribbleLine(jx, jy+2, jx+10, jy+16, 1.2, 8);
+
+    // arms to keyboard
+    scribbleLine(jx-10, jy+16, jx-8, jy+18, 1.0, 6);
+    scribbleLine(jx+10, jy+16, jx+8, jy+18, 1.0, 6);
+
+    // sweat drops
+    if(j.sweat > 0.25){
+      const drops = 1 + (j.sweat*3|0);
+      for(let k=0;k<drops;k++){
+        const dx = (Math.random()-0.5)*10;
+        const dy = (Math.random())*10;
+        scribbleCircle(jx+dx, jy-22+dy, 1.3, 0.5, 10);
+      }
+    }
+  }
+
+  // --- Draw Master (stylized, scribbly)
+  function drawMaster(t){
+    const x = master.x, y = master.y;
+    ctx.lineWidth = 2;
+
+    // head (bald top)
+    scribbleCircle(x, y, 42, 2.0, 26);
+
+    // narrow forehead lines
+    for(let i=0;i<5;i++){
+      scribbleLine(x-12+i*6, y-26, x-10+i*6, y-18, 0.8, 6);
+    }
+
+    // eyes
+    scribbleLine(x-18, y-6, x-4, y-10, 0.8, 8);
+    scribbleLine(x+4, y-10, x+18, y-6, 0.8, 8);
+
+    // grin
+    scribbleLine(x-14, y+10, x+14, y+12, 0.8, 10);
+
+    // “ball chin” silhouette (kept classy-ish, suggestive shape)
+    ctx.lineWidth = 2.4;
+    scribbleCircle(x-14, y+40, 16, 1.6, 22);
+    scribbleCircle(x+14, y+40, 16, 1.6, 22);
+    scribbleLine(x-2, y+26, x-2, y+54, 1.0, 10);
+
+    // shoulders / coat
+    ctx.lineWidth = 2;
+    scribbleLine(x-90, y+70, x+90, y+70, 2.0, 18);
+    scribbleLine(x-75, y+70, x-35, y+155, 2.0, 16);
+    scribbleLine(x+75, y+70, x+35, y+155, 2.0, 16);
+
+    // hands positions (open hands, no bitcoin)
+    const anchors = masterFingerAnchors(t);
+    for(const a of anchors){
+      scribbleCircle(a.x, a.y, 14, 1.3, 18); // hand blob
+      // little tie points at fingers
+      for(let k=0;k<3;k++){
+        scribbleCircle(a.x + (k-1)*6, a.y-10, 1.8, 0.4, 10);
+      }
+    }
+    return anchors;
+  }
+
+  // --- Strings
+  function drawStrings(anchors, t){
+    ctx.lineWidth = 1.2;
+
+    // choose 1-2 strings per jeet, spread across anchor fingers
+    for(let i=0;i<jeets.length;i++){
+      const j = jeets[i];
+      const targetX = j.x;
+      const targetY = j.y - 2;
+
+      // pick finger anchors deterministically-ish
+      const f = (i % anchors.length);
+      const a = anchors[f];
+
+      // simulate “tied to finger” by starting a bit above the hand blob
+      const startX = a.x + Math.sin(t*3 + i)*2;
+      const startY = a.y - 12;
+
+      // slight wave in string
+      ctx.beginPath();
+      ctx.moveTo(startX, startY);
+      const midX = (startX+targetX)/2 + Math.sin(t*2 + i)*6;
+      const midY = (startY+targetY)/2 + Math.cos(t*2.3 + i)*6;
+      ctx.quadraticCurveTo(midX, midY, targetX, targetY);
+      ctx.stroke();
+
+      // optional second string for some jeets
+      if(i % 3 === 0){
+        const a2 = anchors[(f+1) % anchors.length];
+        const sx = a2.x + Math.cos(t*2.6 + i)*2;
+        const sy = a2.y - 12;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        const mx = (sx+targetX)/2 + Math.cos(t*1.7 + i)*6;
+        const my = (sy+targetY)/2 + Math.sin(t*1.9 + i)*6;
+        ctx.quadraticCurveTo(mx, my, targetX+3, targetY+1);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // --- Evil laugh (click-to-play)
+  let audioCtx=null;
+  function evilLaugh(){
+    if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    const t0 = audioCtx.currentTime;
+
+    function burst(at, freq, dur, gain){
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = "sawtooth";
+      o.frequency.setValueAtTime(freq, at);
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(gain, at+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, at+dur);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(at);
+      o.stop(at+dur+0.02);
+    }
+
+    // “ha ha ha” pattern
+    const pattern = [0.00,0.12,0.25, 0.55,0.68,0.82, 1.20,1.33,1.47];
+    for(let i=0;i<pattern.length;i++){
+      burst(t0+pattern[i], 160 + i*8, 0.10, 0.10);
+      burst(t0+pattern[i], 320 + i*10, 0.10, 0.05);
+    }
+
+    // low ominous tail
+    burst(t0+1.65, 70, 0.45, 0.06);
+  }
+  document.getElementById("laughBtn").addEventListener("click", evilLaugh);
+
+  // --- loop
+  let last=0;
+  function frame(ts){
+    const t = ts/1000;
+    ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle = "#000";
+
+    // background scribbles
+    ctx.lineWidth = 1;
+    for(let i=0;i<10;i++){
+      scribbleLine(Math.random()*W, Math.random()*H, Math.random()*W, Math.random()*H, 0.5, 12);
+    }
+
+    // draw master + strings + jeets
+    const anchors = drawMaster(t);
+    drawStrings(anchors, t);
+
+    for(const j of jeets) drawJeet(j, t);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
